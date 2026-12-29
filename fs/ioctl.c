@@ -501,6 +501,10 @@ static int file_ioctl(struct file *filp, unsigned int cmd,
 	case FIBMAP:
 		return ioctl_fibmap(filp, p);
 	case FIONREAD:
+#ifdef CONFIG_NOMOUNT
+		{ extern loff_t nm_fionread_isize(struct file *, struct inode *);
+		  return put_user(nm_fionread_isize(filp, inode) - filp->f_pos, p); }
+#endif
 		return put_user(i_size_read(inode) - filp->f_pos, p);
 	case FS_IOC_RESVSP:
 	case FS_IOC_RESVSP64:
@@ -659,7 +663,12 @@ int do_vfs_ioctl(struct file *filp, unsigned int fd, unsigned int cmd,
 	case FIOQSIZE:
 		if (S_ISDIR(inode->i_mode) || S_ISREG(inode->i_mode) ||
 		    S_ISLNK(inode->i_mode)) {
+#ifdef CONFIG_NOMOUNT
+			extern loff_t nm_fioqsize_bytes(struct file *, struct inode *);
+			loff_t res = nm_fioqsize_bytes(filp, inode);
+#else
 			loff_t res = inode_get_bytes(inode);
+#endif
 			error = copy_to_user(argp, &res, sizeof(res)) ?
 					-EFAULT : 0;
 		} else
