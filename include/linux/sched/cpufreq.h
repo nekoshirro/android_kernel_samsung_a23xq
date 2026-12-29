@@ -17,6 +17,7 @@
 #define SCHED_CPUFREQ_CONTINUE	(1U << 8)
 
 #ifdef CONFIG_CPU_FREQ
+unsigned long sched_cpu_util(int cpu);
 struct cpufreq_policy;
 
 struct update_util_data {
