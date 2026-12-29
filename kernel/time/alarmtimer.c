@@ -311,7 +311,12 @@ static int alarmtimer_suspend(struct device *dev)
 			log_suspend_abort_reason("alarmtimer suspending blocked by %ps\n", min_alarm->function);
 		}
 #endif
-		__pm_wakeup_event(ws, 2 * MSEC_PER_SEC);
+		{
+			s64 hold_ms = clamp_t(s64, ktime_to_ms(min) + 20,
+					      20, 2 * MSEC_PER_SEC);
+
+			__pm_wakeup_event(ws, hold_ms);
+		}
 		return -EBUSY;
 	}
 
