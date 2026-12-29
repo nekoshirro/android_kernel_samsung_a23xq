@@ -158,6 +158,42 @@ config LOCALVERSION_AUTO
 
 	  which is done within the script "scripts/setlocalversion".)
 
+config UNAME_SPOOF
+	bool "Spoof uname release for targeted processes"
+	default n
+	help
+	  Enables per-process uname() spoofing with a configurable target list.
+	  Runtime configurable via sysfs at /sys/kernel/uname_spoof/.
+
+config UNAME_SPOOF_RELEASE
+	string "Spoofed kernel release string"
+	depends on UNAME_SPOOF
+	default ""
+	help
+	  The kernel release string returned by uname() for targeted processes.
+
+config UNAME_SPOOF_VERSION
+	string "Spoofed kernel version string (uname -v)"
+	depends on UNAME_SPOOF
+	default ""
+	help
+	  The full version string (uname -v) returned to targeted processes.
+
+config UNAME_SPOOF_COMPILER
+	string "Spoofed /proc/version build host and compiler string"
+	depends on UNAME_SPOOF
+	default ""
+	help
+	  Replacement for "(compile_by@compile_host) (compiler)" in /proc/version.
+
+config UNAME_SPOOF_ALL_APPS
+	bool "Spoof uname for all Android user apps (app UID >= 10000)"
+	depends on UNAME_SPOOF
+	default y
+	help
+	  Automatically spoof uname(), /proc/version, and UTS sysctls for all
+	  Android user applications (uid % 100000 >= 10000).
+
 config BUILD_SALT
        string "Build ID Salt"
        default ""

@@ -79,6 +79,7 @@
 #endif
 
 #include "uid16.h"
+#include <linux/uname_spoof.h>
 
 #include <trace/hooks/sys.h>
 
@@ -1269,6 +1270,24 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 		return -EFAULT;
 	if (override_architecture(name))
 		return -EFAULT;
+#ifdef CONFIG_UNAME_SPOOF
+#ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
+	if (!static_branch_likely(&susfs_is_uname_spoof_buffer_set) &&
+	    uname_spoof_should_spoof()) {
+#else
+	if (uname_spoof_should_spoof()) {
+#endif
+		char spoof_rel[__NEW_UTS_LEN + 1] = {};
+		char spoof_ver[__NEW_UTS_LEN + 1] = {};
+
+		if (uname_spoof_copy_release(spoof_rel, sizeof(spoof_rel)) &&
+		    copy_to_user(name->release, spoof_rel, sizeof(spoof_rel)))
+			return -EFAULT;
+		if (uname_spoof_copy_version(spoof_ver, sizeof(spoof_ver)) &&
+		    copy_to_user(name->version, spoof_ver, sizeof(spoof_ver)))
+			return -EFAULT;
+	}
+#endif
 	return 0;
 }
 
