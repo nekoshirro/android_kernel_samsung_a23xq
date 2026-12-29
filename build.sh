@@ -276,7 +276,7 @@ MAKE_ARGS=(
 	CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 	CLANG_TRIPLE=aarch64-linux-gnu-
 	KCFLAGS=-w CONFIG_SECTION_MISMATCH_WARN_ONLY=y CONFIG_BUILD_ARM64_DT_OVERLAY=y
-	LOCALVERSION="-wonderful-$PROJECT_VERSION-$VARIANT"
+	LOCALVERSION="-[Re]Shinomiya"
 )
 # Inside the Nix FHS shell, host tools are built with gcc (Android clang
 # cannot find the host C runtime there). The kernel itself still uses clang.
@@ -339,13 +339,13 @@ package() {
 	cp "$OUT/arch/arm64/boot/Image" "$stage"/
 
 	release="$(cat "$OUT/include/config/kernel.release")"
-	sed -i "s|^kernel.string=.*|kernel.string=Wonderful Kernel $PROJECT_VERSION ($VARIANT) $release|" "$stage"/anykernel.sh
+	sed -i "s|^kernel.string=.*|kernel.string=[Re]Shinomiya Kernel ($VARIANT) $release|" "$stage"/anykernel.sh
 
 	sha="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
 	if [ -f "$OUT/wonderful_build_info.txt" ]; then
 		cp "$OUT/wonderful_build_info.txt" "$stage/build_info"
 	fi
-	name="Wonderful-$PROJECT_VERSION-$DEVICE-$VARIANT-$sha.zip"
+	name="[Re]Shinomiya-$DEVICE-5.4.254-$VARIANT-$sha.zip"
 	rm -f "$DIST/$name" "$DIST/$name.sha256"
 	(cd "$stage" && zip -qr9 "$DIST/$name" .)
 	(cd "$DIST" && sha256sum "$name" > "$name.sha256")
