@@ -632,7 +632,11 @@ static struct elevator_type *elevator_get_default(struct request_queue *q)
 	if (q->nr_hw_queues != 1)
 		return NULL;
 
+	#ifdef CONFIG_MQ_IOSCHED_ADIOS
+	return elevator_get(q, "adios", false);
+#else
 	return elevator_get(q, "mq-deadline", false);
+#endif
 }
 
 /*
