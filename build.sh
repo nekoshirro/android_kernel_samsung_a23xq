@@ -339,13 +339,13 @@ package() {
 	cp "$OUT/arch/arm64/boot/Image" "$stage"/
 
 	release="$(cat "$OUT/include/config/kernel.release")"
-	sed -i "s|^kernel.string=.*|kernel.string=[Re]Shinomiya Kernel ($VARIANT) $release|" "$stage"/anykernel.sh
+	sed -i "s|^kernel.string=.*|kernel.string=[Re]Shinomiya Kernel ($VARIANT+BORE+ADIOS) $release|" "$stage"/anykernel.sh
 
 	sha="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
 	if [ -f "$OUT/wonderful_build_info.txt" ]; then
 		cp "$OUT/wonderful_build_info.txt" "$stage/build_info"
 	fi
-	name="[Re]Shinomiya-$DEVICE-5.4.254-$VARIANT-$sha.zip"
+	name="[Re]Shinomiya-$DEVICE-5.4.254-$VARIANT-BORE-ADIOS-$sha.zip"
 	rm -f "$DIST/$name" "$DIST/$name.sha256"
 	(cd "$stage" && zip -qr9 "$DIST/$name" .)
 	(cd "$DIST" && sha256sum "$name" > "$name.sha256")
