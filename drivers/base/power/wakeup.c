@@ -25,6 +25,16 @@
 
 #include "power.h"
 
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+#include <linux/rcupdate.h>
+#include "boeffla_wl_blocker.h"
+
+const char __rcu *wl_search_active;
+bool wl_blocker_active = false;
+bool wl_blocker_debug = false;
+#endif
+
+
 #ifndef CONFIG_SUSPEND
 suspend_state_t pm_suspend_target_state;
 #define pm_suspend_target_state	(PM_SUSPEND_ON)
@@ -563,8 +573,74 @@ static void wakeup_source_activate(struct wakeup_source *ws)
  * @ws: Wakeup source to report the event for.
  * @hard: If set, abort suspends in progress and wake up from suspend-to-idle.
  */
-static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+static void wakeup_source_deactivate(struct wakeup_source *ws);
+
+static bool wl_blocker_listed(struct wakeup_source *ws)
 {
+	char needle[128];
+	const char *search;
+	size_t length;
+	bool blocked;
+
+	if (!ws || !ws->name || !rcu_access_pointer(wl_search_active))
+		return false;
+
+	length = strnlen(ws->name, sizeof(needle) - 2);
+	if (length < 1 || length > sizeof(needle) - 3)
+		return false;
+
+	needle[0] = ';';
+	memcpy(needle + 1, ws->name, length);
+	needle[length + 1] = ';';
+	needle[length + 2] = '\0';
+
+	rcu_read_lock();
+	search = rcu_dereference(wl_search_active);
+	blocked = search && strstr(search, needle) != NULL;
+	rcu_read_unlock();
+
+	return blocked;
+}
+
+static bool check_for_block(struct wakeup_source *ws, bool hard)
+{
+	const char *name;
+
+	if (!ws)
+		return false;
+
+	name = ws->name ?: "(null)";
+
+	if (READ_ONCE(wl_blocker_debug))
+		pr_info("Boeffla WL blocker: %s requested%s\n",
+			name, hard ? " (hard)" : "");
+
+	if (hard)
+		return false;
+
+	if (!wl_blocker_listed(ws))
+		return false;
+
+	if (READ_ONCE(wl_blocker_debug))
+		pr_info("Boeffla WL blocker: %s blocked\n", name);
+
+	if (ws->active) {
+		wakeup_source_deactivate(ws);
+		if (READ_ONCE(wl_blocker_debug))
+			pr_info("Boeffla WL blocker: %s killed\n", name);
+	}
+
+	return true;
+}
+#endif
+
+static bool wakeup_source_report_event(struct wakeup_source *ws, bool hard)
+{
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+	if (check_for_block(ws, hard))
+		return true;
+#endif
 	ws->event_count++;
 	/* This is racy, but the counter is approximate anyway. */
 	if (events_check_enabled)
@@ -575,6 +651,8 @@ static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
 
 	if (hard)
 		pm_system_wakeup();
+
+	return false;
 }
 
 /**
@@ -780,7 +858,8 @@ void pm_wakeup_ws_event(struct wakeup_source *ws, unsigned int msec, bool hard)
 
 	spin_lock_irqsave(&ws->lock, flags);
 
-	wakeup_source_report_event(ws, hard);
+	if (wakeup_source_report_event(ws, hard))
+		goto unlock;
 
 	if (!msec) {
 		wakeup_source_deactivate(ws);
@@ -862,6 +941,10 @@ void pm_print_active_wakeup_sources(void)
 	srcuidx = srcu_read_lock(&wakeup_srcu);
 	list_for_each_entry_rcu(ws, &wakeup_sources, entry) {
 		if (ws->active) {
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+			if (wl_blocker_listed(ws))
+				continue;
+#endif
 			pm_pr_dbg("active wakeup source: %s\n", ws->name);
 			active = 1;
 		} else if (!active &&
@@ -917,8 +1000,8 @@ bool pm_wakeup_pending(void)
 
 void pm_system_wakeup(void)
 {
-	atomic_inc(&pm_abort_suspend);
-	s2idle_wake();
+	if (atomic_inc_return_relaxed(&pm_abort_suspend) == 1)
+		s2idle_wake();
 }
 EXPORT_SYMBOL_GPL(pm_system_wakeup);
 
