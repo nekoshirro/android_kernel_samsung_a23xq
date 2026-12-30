@@ -18,6 +18,10 @@
 
 #ifdef CONFIG_CPU_FREQ
 unsigned long sched_cpu_util(int cpu);
+void rfx_get_util_gki510(int cpu, unsigned long boost,
+			 unsigned long *out_util, unsigned long *out_bw_min);
+bool rfx_dl_bw_exceeded_gki510(int cpu, unsigned long bw_min);
+int rfx_setattr_sugov_gki510(struct task_struct *t);
 struct cpufreq_policy;
 
 struct update_util_data {
