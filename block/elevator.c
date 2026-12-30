@@ -751,6 +751,10 @@ static int __elevator_change(struct request_queue *q, const char *name)
 	}
 
 	strlcpy(elevator_name, name, sizeof(elevator_name));
+#ifdef CONFIG_MQ_IOSCHED_ADIOS
+	if (!strcmp(strstrip(elevator_name), "ssg"))
+		strlcpy(elevator_name, "adios", sizeof(elevator_name));
+#endif
 	e = elevator_get(q, strstrip(elevator_name), true);
 	if (!e)
 		return -EINVAL;
